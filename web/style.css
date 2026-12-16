@@ -2860,6 +2860,12 @@ input[type='range'] {
     flex: 1;
 }
 
+.home-widget-body > .execute-board.widget-source {
+    display: grid;
+    height: auto;
+    overflow: auto;
+}
+
 .widget-source-rack {
     display: none;
 }
@@ -2942,7 +2948,7 @@ input[type='range'] {
     display: none;
 }
 
-/* ---------- Execute (Home first page) ---------- */
+/* ---------- Execute (optional Home tile) ---------- */
 
 .execute-board {
     display: grid;
@@ -5790,11 +5796,18 @@ html[data-motion='reduce'] .btn-ghost:active:not(:disabled) {
 }
 
 .cal-week-shell.is-day {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    gap: 16px;
+    min-height: 36rem;
 }
 
 .cal-week-shell.is-day .cal-today-rail {
-    width: min(100%, 40rem);
+    width: auto;
+}
+
+.cal-week-shell.is-day .cal-days {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .nav-more {

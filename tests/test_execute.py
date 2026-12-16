@@ -1,4 +1,4 @@
-"""Execute, Aim, Close — Home's first page."""
+"""Execute, Aim, Close — the optional focus-line tile."""
 
 from __future__ import annotations
 

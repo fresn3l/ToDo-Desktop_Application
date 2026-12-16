@@ -1,6 +1,6 @@
 /**
- * Home is Execute, Aim, Close. Extra widget pages stay in the layout file
- * but are no longer listed or editable from Home.
+ * Home is a board. The first page opens on today's to-do and today's clock.
+ * Execute is a tile you add when you want a focus line.
  */
 
 import * as utils from './utils.js';
@@ -55,17 +55,29 @@ function pinFirstPage() {
     if (first) layout.active_page_id = first.id;
 }
 
-function executeOnScreen() {
+function pageHasExecute() {
+    return keysOnPage(activePage()).has('execute');
+}
+
+function mountExecuteBoard() {
     const board = document.getElementById('executeBoard');
-    return Boolean(board && !board.hidden && firstPageActive());
+    if (!board) return;
+    const card = document.querySelector(
+        '#homeGridAbove .home-widget[data-kind="execute"] .home-widget-body, #homeGrid .home-widget[data-kind="execute"] .home-widget-body'
+    );
+    if (!card) {
+        board.hidden = true;
+        const host = rack();
+        if (host && board.parentElement !== host) host.appendChild(board);
+        return;
+    }
+    board.hidden = false;
+    if (board.parentElement !== card) card.appendChild(board);
 }
 
 function applyExecuteMode() {
-    const first = firstPageActive();
-    const board = document.getElementById('executeBoard');
-    if (board) board.hidden = !first;
     const editBtn = document.getElementById('homeEditBtn');
-    if (editBtn) editBtn.hidden = first;
+    if (editBtn) editBtn.hidden = false;
 }
 
 function homeWidgetCards() {
@@ -525,8 +537,10 @@ function paintCatalog() {
 function widgetCardHtml(item, live) {
     const key = widgetKey(item.kind, item.settings);
     const label = utils.escapeHtml(widgetLabel(item.kind, item.settings));
+    const inline = item.kind === 'execute';
+    const liveButton = live && !inline;
     return `
-        <article class="home-widget" data-id="${utils.escapeHtml(item.id)}" data-kind="${utils.escapeHtml(item.kind)}" data-key="${utils.escapeHtml(key)}" data-w="${item.w}" data-h="${item.h}" style="grid-column:${item.x + 1} / span ${item.w};grid-row:${item.y + 1} / span ${item.h}" role="${live ? 'button' : 'group'}" tabindex="${live ? '0' : '-1'}" aria-label="${live ? `Open ${label}` : label}">
+        <article class="home-widget" data-id="${utils.escapeHtml(item.id)}" data-kind="${utils.escapeHtml(item.kind)}" data-key="${utils.escapeHtml(key)}" data-w="${item.w}" data-h="${item.h}" style="grid-column:${item.x + 1} / span ${item.w};grid-row:${item.y + 1} / span ${item.h}" role="${liveButton ? 'button' : 'group'}" tabindex="${liveButton ? '0' : '-1'}" aria-label="${liveButton ? `Open ${label}` : label}">
             <div class="home-widget-chrome">
                 <span class="home-widget-handle"><span class="home-widget-grip" aria-hidden="true"></span>${label}</span>
                 <span class="home-widget-size">${item.w}×${item.h}</span>
@@ -547,6 +561,7 @@ function paintOneGrid(grid, widgets, live, emptyNote = '') {
     }
     grid.innerHTML = widgets.map((item) => widgetCardHtml(item, live)).join('');
     widgets.forEach((item) => {
+        if (item.kind === 'execute') return;
         const card = grid.querySelector(`.home-widget[data-id="${item.id}"]`);
         mountGlance(widgetKey(item.kind, item.settings), card?.querySelector('.home-widget-body'), card);
     });
@@ -559,17 +574,6 @@ function paintGrid() {
     if (!below || !layout) return;
     returnSources();
     applyExecuteMode();
-    if (firstPageActive()) {
-        if (above) {
-            above.innerHTML = '';
-            above.classList.add('is-absent');
-            above.classList.remove('is-empty-drop');
-        }
-        below.innerHTML = '';
-        below.classList.add('is-absent');
-        if (band) band.hidden = false;
-        return;
-    }
     below.classList.remove('is-absent');
     const page = activePage();
     const first = firstPageActive();
@@ -587,6 +591,7 @@ function paintGrid() {
     }
     // An extra page with nothing on it should say so rather than look broken.
     paintOneGrid(below, belowWidgets, live, first ? '' : 'No widgets on this page yet. Choose Edit to add one.');
+    mountExecuteBoard();
 }
 
 function parkCheckin() {
@@ -671,7 +676,7 @@ async function syncCheckin(prefetched) {
 }
 
 function setEditing(on) {
-    const next = !!on && !firstPageActive();
+    const next = !!on;
     if (next) closeHomeWork(true);
     editing = next;
     document.getElementById('homeShell')?.classList.toggle('is-editing', editing);
@@ -693,20 +698,22 @@ function setEditing(on) {
     homeWidgetCards().forEach((card) => {
         const { kind, settings } = splitKey(card.getAttribute('data-key'));
         const label = widgetLabel(kind, settings);
-        card.setAttribute('role', editing ? 'group' : 'button');
-        card.tabIndex = editing ? -1 : 0;
-        card.setAttribute('aria-label', editing ? label : `Open ${label}`);
+        const inline = kind === 'execute';
+        card.setAttribute('role', editing || inline ? 'group' : 'button');
+        card.tabIndex = editing || inline ? -1 : 0;
+        card.setAttribute('aria-label', editing || inline ? label : `Open ${label}`);
     });
 }
 
 async function renderHome(opts = {}) {
-    if (!layout?.pages?.length) {
+    const placeholder = layout?.pages?.some((page) => String(page.id || '').startsWith('local-'));
+    if (!layout?.pages?.length || placeholder) {
         await loadLayout();
     }
     pinFirstPage();
     const page = activePage();
     const pageId = page?.id || '';
-    const keepGrid = !opts.force && paintedPageId && paintedPageId === pageId && executeOnScreen();
+    const keepGrid = !opts.force && paintedPageId && paintedPageId === pageId;
     paintPages();
     if (!keepGrid) {
         paintGrid();
@@ -717,7 +724,7 @@ async function renderHome(opts = {}) {
     if (peek?.ok) await applyBootPaint(peek);
     const boot = await fetchHomeBoot(pageId, '1');
     await applyBootPaint(boot);
-    if (!boot?.execute) void loadExecute();
+    if (pageHasExecute() && !boot?.execute) void loadExecute();
 }
 
 async function applyBootPaint(boot) {
@@ -732,6 +739,7 @@ async function applyBootPaint(boot) {
         }
     }
     if (boot?.execute) paintExecute(boot.execute);
+    else if (pageHasExecute()) void loadExecute();
     const glances = boot?.glances || {};
     await refreshKeys(Object.keys(glances), glances);
     if (boot?.checkin) void syncCheckin(boot.checkin);
@@ -749,13 +757,8 @@ let homeRefreshTimer = 0;
 
 async function refreshHomeData(scope = 'all') {
     const wanted = scope || 'all';
-    if (firstPageActive() && wanted !== 'all' && wanted !== 'checkin') {
-        // Execute repaints from its own answer; anything else can move the
-        // priority list, the leftovers, or the habits.
-        if (wanted === 'execute') return;
-        lastBootAt = Date.now();
-        bootStale = false;
-        void loadExecute();
+    if (wanted === 'execute') {
+        if (pageHasExecute()) void loadExecute();
         return;
     }
     if (wanted !== 'all') {
@@ -779,10 +782,6 @@ async function refreshHomeData(scope = 'all') {
     }
     const boot = await fetchHomeBoot('', '1');
     await applyBootPaint(boot);
-    if (firstPageActive()) {
-        if (!boot?.execute) void loadExecute();
-        return;
-    }
     void fetchHomeWave2();
 }
 
@@ -890,7 +889,7 @@ function bindHome() {
             return;
         }
         const card = e.target.closest('.home-widget');
-        if (!card) return;
+        if (!card || card.getAttribute('data-kind') === 'execute') return;
         void openHomeWork(card.getAttribute('data-key'), card);
     });
     document.getElementById('homeBoard')?.addEventListener('submit', (e) => {
@@ -1160,11 +1159,9 @@ export async function onHomeTabShown() {
     closeHomeWork(true);
     pinFirstPage();
     setEditing(false);
-    if (paintedPageId && executeOnScreen()) {
+    if (paintedPageId) {
         paintPages();
         syncPageColors();
-        // The board is still on screen and still current. Stepping away to
-        // Calendar and back does not make it worth another full boot.
         if (!bootIsFresh()) void refreshHomeData();
         return;
     }

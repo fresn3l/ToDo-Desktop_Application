@@ -75,7 +75,7 @@ export function setCalView(next) {
     calView = allowed.includes(next) ? next : 'day';
     const week = calView === 'week';
     const day = calView === 'day';
-    document.getElementById('calGrid')?.classList.toggle('is-hidden', !week);
+    document.getElementById('calGrid')?.classList.toggle('is-hidden', !(week || day));
     document.getElementById('calTodayRail')?.classList.toggle('is-hidden', !(day || week));
     const shell = document.querySelector('.cal-week-shell');
     shell?.classList.toggle('is-week', week);
@@ -437,10 +437,16 @@ function renderGrid(week) {
             return `<span style="top:${top}%">${formatMilitary(mark.min)}</span>`;
         })
         .join('');
+    const dayView = calView === 'day';
     if (label) {
-        const start = week.week_start || '';
-        const end = week.week_end || '';
-        label.textContent = start && end ? humanWeekRange(start, end) : 'This week';
+        if (dayView) {
+            const meta = week.today || {};
+            label.textContent = meta.label || meta.weekday || 'Today';
+        } else {
+            const start = week.week_start || '';
+            const end = week.week_end || '';
+            label.textContent = start && end ? humanWeekRange(start, end) : 'This week';
+        }
     }
     const hourLines = hourMarks(startMin, endMin)
         .filter((mark) => mark.min !== startMin)
@@ -450,7 +456,12 @@ function renderGrid(week) {
         })
         .join('');
     const hourCol = `<div class="cal-hours"><div class="cal-hours-scale">${marks}</div></div>`;
-    const days = (week.days || [])
+    let daysSource = week.days || [];
+    if (dayView) {
+        const today = daysSource.find((day) => day.is_today);
+        daysSource = today ? [today] : [];
+    }
+    const days = daysSource
         .map((day) => {
             const items = [...(day.events || []), ...(day.blocks || [])];
             const dues = day.dues || [];
@@ -511,19 +522,25 @@ function renderTodayRail(today) {
             return `<li class="is-hard${outcome}"><button type="button" class="cal-today-clock" data-kind="hard" data-id="${utils.escapeHtml(item.id || '')}" data-title="${utils.escapeHtml(item.title || '')}" data-start-at="${utils.escapeHtml(item.start_at || '')}" data-end-at="${utils.escapeHtml(item.end_at || '')}" data-occurrence-date="${utils.escapeHtml(item.occurrence_date || '')}" data-weekdays="${utils.escapeHtml(days)}" data-status="${utils.escapeHtml(item.status || '')}"><span>${utils.escapeHtml(agendaTime(item))}</span><b>${utils.escapeHtml(shortTitle(item.title || '', 'Appointment'))}</b></button></li>`;
         }).join('')}</ul>`
         : '<p class="cal-due-empty">Nothing on the clock.</p>';
-    root.innerHTML = `
-        <header>
-            <p class="eyebrow">Today</p>
-            <h3>${utils.escapeHtml(today.label || today.weekday || 'Today')}</h3>
-        </header>
-        <h4>On the clock</h4>
-        ${clockHtml}
+    const todayBlock = `
         <h4>Today</h4>
         ${workHtml}
         <div class="work-add-row cal-today-add">
             <input type="text" id="calTodayAdd" class="checklist-text-input" placeholder="Add for today" autocomplete="off">
             <button type="button" id="calTodayAddBtn" class="btn-ghost">Add</button>
-        </div>
+        </div>`;
+    const clockBlock = `
+        <h4>On the clock</h4>
+        ${clockHtml}`;
+    // Day view draws the clock beside this list, so the open to-do leads
+    // and the appointment list is not a second copy of the same bars.
+    const lead = calView === 'day' ? todayBlock : `${clockBlock}${todayBlock}`;
+    root.innerHTML = `
+        <header>
+            <p class="eyebrow">Today</p>
+            <h3>${utils.escapeHtml(today.label || today.weekday || 'Today')}</h3>
+        </header>
+        ${lead}
         <h4>Park</h4>
         <div class="work-add-row cal-today-add">
             <input type="text" id="calTodayPark" class="checklist-text-input" placeholder="No day yet" autocomplete="off" aria-label="Park">

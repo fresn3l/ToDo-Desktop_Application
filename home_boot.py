@@ -483,7 +483,10 @@ def get_home_boot(page_id: str = "", wave: str = "all") -> Dict[str, Any]:
     """
     wanted = str(page_id or "").strip()
     if wanted:
-        layout = home_layout.set_active_home_page(wanted)
+        try:
+            layout = home_layout.set_active_home_page(wanted)
+        except ValueError:
+            layout = home_layout.get_home_layout()
     else:
         layout = home_layout.get_home_layout()
     page = _active_page(layout) or {}
@@ -500,13 +503,15 @@ def get_home_boot(page_id: str = "", wave: str = "all") -> Dict[str, Any]:
     first = _first_page(layout)
     on_first = bool(first) and page.get("id") == first.get("id")
     extra: Dict[str, Any] = {}
-    if on_first:
-        # The first page is Execute, Aim, Close. Its old widget list stays in
-        # the layout file but is not fetched or drawn.
-        keys = []
-        if wave_name != "2":
-            extra[CHECKIN_TASK] = lambda: _safe_call("daily_checklist", "get_home_checkin")
+    # Execute is a tile you add for a focus line. The day itself is the
+    # open to-do and today's clock, which live in the page's widgets.
+    execute_on_page = any(home_layout.split_key(key)[0] == "execute" for key in keys)
+    keys = [key for key in keys if home_layout.split_key(key)[0] != "execute"]
+    if wave_name != "2":
+        if execute_on_page:
             extra[EXECUTE_TASK] = lambda: _safe_call("execute", "get_execute_home")
+        if on_first:
+            extra[CHECKIN_TASK] = lambda: _safe_call("daily_checklist", "get_home_checkin")
     glances = _fetch_glances(keys, extra)
     checkin = glances.pop(CHECKIN_TASK, None)
     execute = glances.pop(EXECUTE_TASK, None)

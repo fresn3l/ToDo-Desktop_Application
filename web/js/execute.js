@@ -1,5 +1,5 @@
 /**
- * Home go circuit — Execute, Aim, Close.
+ * Focus line — Execute, Aim, Close. A Home tile, not the opening screen.
  */
 
 import * as utils from './utils.js';

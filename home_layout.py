@@ -101,6 +101,11 @@ WIDGET_CATALOG: Dict[str, Dict[str, Any]] = {
         "sizes": ((4, 4), (4, 6), (6, 4), (6, 6), (8, 4)),
         "default": (8, 4),
     },
+    "execute": {
+        "label": "Execute",
+        "sizes": ((8, 6), (8, 8), (6, 6), (4, 6)),
+        "default": (8, 6),
+    },
 }
 
 SOURCE_TAB = {
@@ -117,6 +122,7 @@ SOURCE_TAB = {
     "reading": "readingSource",
     "word": "wordTab",
     "cluny": "clunySource",
+    "execute": "executeBoard",
 }
 
 
