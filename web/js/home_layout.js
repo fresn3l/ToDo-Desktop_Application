@@ -24,6 +24,7 @@ export const WIDGET_CATALOG = {
     reading: { label: 'Reading', sizes: [[2, 2], [4, 2], [4, 4], [4, 6], [6, 4]], default: [4, 2], source: 'readingSource' },
     word: { label: 'Word', sizes: [[2, 2], [4, 2], [2, 4], [4, 4], [4, 6], [6, 4]], default: [4, 2], source: 'wordTab' },
     cluny: { label: 'Ask Cluny', sizes: [[4, 4], [4, 6], [6, 4], [6, 6], [8, 4]], default: [8, 4], source: 'clunySource' },
+    execute: { label: 'Execute', sizes: [[8, 6], [8, 8], [6, 6], [4, 6]], default: [8, 6], source: 'executeBoard' },
 };
 
 export function catalogList() {

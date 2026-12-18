@@ -29,7 +29,7 @@ class HomeBootTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def _widget_page(self, *extra: str) -> str:
-        """The first page is Execute. Widget fetching lives on extra pages."""
+        """Widget pages used to be the only place tiles were fetched."""
         import home_layout
 
         layout = home_layout.add_home_page("Widgets")
@@ -74,19 +74,28 @@ print("ok")
         names = [row.args[1] for row in called.call_args_list if row.args]
         self.assertNotIn("get_cluny_health", names)
         self.assertNotIn("get_today_home", names)
-        self.assertIn("get_execute_home", names)
+        self.assertNotIn("get_execute_home", names)
 
-    def test_first_page_boot_is_execute_not_widgets(self) -> None:
+    def test_first_page_boot_is_the_open_todo_and_clock(self) -> None:
         import home_boot
+        import home_layout
         import work
 
         work.create_work_item("Write the paper", scheduled_date=work._today().isoformat())
         with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
             boot = home_boot.get_home_boot()
-        self.assertEqual(boot["glances"], {})
-        self.assertEqual(boot["execute"]["one_thing"]["title"], "Write the paper")
+        titles = [row.get("title") for row in (boot["glances"]["work:slice=today"].get("today") or [])]
+        self.assertIn("Write the paper", titles)
+        self.assertIn("today_calendar", boot["glances"])
+        self.assertIsNone(boot.get("execute"))
         self.assertIsNotNone(boot.get("checkin"))
         self.assertNotIn(home_boot.EXECUTE_TASK, boot["glances"])
+        page_id = boot["layout"]["pages"][0]["id"]
+        home_layout.add_home_widget(page_id, "execute")
+        with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
+            with_line = home_boot.get_home_boot(page_id)
+        self.assertEqual(with_line["execute"]["one_thing"]["title"], "Write the paper")
+        self.assertIn("work:slice=today", with_line["glances"])
 
     def test_get_home_boot_is_one_payload(self) -> None:
         import home_boot
@@ -230,8 +239,9 @@ from unittest import mock
 with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
     boot = home_boot.get_home_boot()
 json.dumps(boot)
-assert boot.get("execute") and boot["execute"].get("ok") is not False, boot.get("execute")
-assert "phase" in boot["execute"]
+assert boot.get("execute") is None, boot.get("execute")
+assert "work:slice=today" in boot["glances"], boot["glances"]
+assert "today_calendar" in boot["glances"], boot["glances"]
 assert boot.get("checkin") and boot["checkin"].get("ok") is not False
 print("ok")
 """ % (str(ROOT),)
@@ -281,8 +291,8 @@ with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
     boot = home_boot.get_home_boot()
 blocked = [name for name in ("insights", "workouts", "timeline") if name in sys.modules]
 assert not blocked, blocked
-assert boot["execute"].get("ok") is not False, boot["execute"]
-assert "phase" in boot["execute"]
+assert boot.get("execute") is None, boot.get("execute")
+assert "today_calendar" in boot["glances"], boot["glances"]
 print("ok")
 """ % (str(ROOT),)
         out = subprocess.check_output([sys.executable, "-c", code], cwd=str(ROOT), text=True)
@@ -299,7 +309,9 @@ print("ok")
         self.assertTrue(peek["ok"])
         self.assertTrue(peek["stale"])
         self.assertEqual(peek["page_id"], boot["page_id"])
-        self.assertEqual(peek["execute"]["one_thing"]["title"], "Write the paper")
+        titles = [row.get("title") for row in (peek["glances"]["work:slice=today"].get("today") or [])]
+        self.assertIn("Write the paper", titles)
+        self.assertIsNone(peek.get("execute"))
 
     def test_peek_wrong_page_omits_stale_glances(self) -> None:
         import home_boot
@@ -329,16 +341,19 @@ print("ok")
         self.assertNotIn("word", boot["glances"])
         self.assertNotIn("work:slice=unplaced", boot["glances"])
 
-    def test_wave1_on_the_first_page_carries_execute_and_checkin(self) -> None:
+    def test_wave1_on_the_first_page_carries_the_day_and_checkin(self) -> None:
         import home_boot
 
         with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
             boot = home_boot.get_home_boot(wave="1")
         self.assertIsNotNone(boot.get("checkin"))
-        self.assertIsNotNone(boot.get("execute"))
+        self.assertIsNone(boot.get("execute"))
+        self.assertIn("work:slice=today", boot["glances"])
+        self.assertIn("today_calendar", boot["glances"])
         with mock.patch.object(home_boot, "_ensure_cluny_supervisor"):
             later = home_boot.get_home_boot(wave="2")
         self.assertIsNone(later.get("execute"))
+        self.assertNotIn("work:slice=today", later["glances"])
 
     def test_wave2_is_the_rest(self) -> None:
         import home_boot

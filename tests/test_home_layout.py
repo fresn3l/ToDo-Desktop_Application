@@ -86,6 +86,7 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn("reading", kinds)
         self.assertIn("word", kinds)
         self.assertIn("cluny", kinds)
+        self.assertIn("execute", kinds)
         self.assertNotIn("checklist", kinds)
         self.assertNotIn("settings", kinds)
         self.assertNotIn("calendar", kinds)
